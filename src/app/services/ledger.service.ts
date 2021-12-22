@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { Banano } from "hw-app-nano";
-import TransportU2F from "@ledgerhq/hw-transport-u2f";
+import TransportWebHID from "@ledgerhq/hw-transport-webhid";
 import {Subject} from "rxjs/Subject";
 import {ApiService} from "./api.service";
 import {NotificationService} from "./notification.service";
@@ -246,7 +246,7 @@ export class LedgerService {
       // Load the transport object
       if (!this.ledger.transport) {
         try {
-          this.ledger.transport = await TransportU2F.open(null);
+          this.ledger.transport = await TransportWebHID.open(null);
           this.ledger.transport.setExchangeTimeout(this.waitTimeout); // 5 minutes
         } catch (err) {
           console.log(`Transport error: `, err);
