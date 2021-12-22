@@ -1,8 +1,8 @@
 import { Component, OnInit } from '@angular/core';
 import {Subject} from "rxjs";
 import {BehaviorSubject} from "rxjs";
-import {Observable} from "rxjs/Observable";
-import {timer} from "rxjs/observable/timer";
+import {Observable} from "rxjs-compat/Observable";
+import {timer} from "rxjs-compat/Observable/timer";
 import {debounce} from "rxjs/operators";
 import {
   AppSettingsService,
