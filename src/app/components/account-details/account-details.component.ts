@@ -41,7 +41,6 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
   showRepresentatives = false;
   representativeListMatch = '';
   isNaN = isNaN;
-  monKeyImageEndpoint = "http://bananomonkeys.herokuapp.com/image?address=";
 
 
   qrCodeImage = null;
@@ -82,7 +81,7 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
     this.monKeyImage = '';
     this.pendingBlocks = [];
     this.accountID = this.router.snapshot.params.account;
-    this.monKeyImage = this.monKeyImageEndpoint + this.accountID;
+    this.monKeyImage = `https://monkey.banano.cc/api/v1/monkey/${this.accountID}?svc=bananovault`;
     this.addressBookEntry = this.addressBook.getAccountName(this.accountID);
     this.addressBookModel = this.addressBookEntry || '';
     this.walletAccount = this.wallet.getWalletAccount(this.accountID);
@@ -93,13 +92,22 @@ export class AccountDetailsComponent implements OnInit, OnDestroy {
 
     // If there is a pending balance, or the account is not opened yet, load pending transactions
     if ((!this.account.error && this.account.pending > 0) || this.account.error) {
-      const pending = await this.api.pending(this.accountID, 25);
+      // Take minimum receive into account
+      let pending;
+      if (this.settings.settings.minimumReceive) {
+        const minAmount = this.util.banano.banToRaw(this.settings.settings.minimumReceive);
+        pending = await this.api.pendingLimit(this.accountID, 50, minAmount.toString(10));
+      } else {
+        pending = await this.api.pending(this.accountID, 50);
+      }
+
       if (pending && pending.blocks) {
         for (let block in pending.blocks) {
           if (!pending.blocks.hasOwnProperty(block)) continue;
           this.pendingBlocks.push({
             account: pending.blocks[block].source,
             amount: pending.blocks[block].amount,
+            local_timestamp: pending.blocks[block].local_timestamp,
             addressBookName: this.addressBook.getAccountName(pending.blocks[block].source) || null,
             hash: block,
           });

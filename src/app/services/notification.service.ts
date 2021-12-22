@@ -35,4 +35,13 @@ export class NotificationService {
     this.sendNotification('error', message, options);
   }
 
+  // Custom notification functions - these are re-used in multiple paces through the app
+  sendLedgerChromeWarning() {
+    this.sendWarning(
+      `<b>Notice:</b> You may experience issues using a Ledger device with Certian browsers. ` +
+      `If you do please try Brave/Opera browser`,
+      { length: 0, identifier: 'chrome-ledger' }
+      );
+  }
+
 }
