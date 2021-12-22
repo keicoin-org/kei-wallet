@@ -1,5 +1,5 @@
 import { Component, OnInit } from '@angular/core';
-import {Subject} from "rxjs/Subject";
+import {Subject} from "rxjs";
 import {BehaviorSubject} from "rxjs";
 import {Observable} from "rxjs/Observable";
 import {timer} from "rxjs/observable/timer";

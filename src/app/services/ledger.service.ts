@@ -1,7 +1,7 @@
 import { Injectable } from '@angular/core';
 import { Banano } from "hw-app-nano";
 import TransportWebHID from "@ledgerhq/hw-transport-webhid";
-import {Subject} from "rxjs/Subject";
+import {Subject} from "rxjs";
 import {ApiService} from "./api.service";
 import {NotificationService} from "./notification.service";
 import { environment } from "../../environments/environment";
