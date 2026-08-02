@@ -1,115 +1,51 @@
-# BananoVault
+# Kei Wallet
 
-BananoVault is a fully client-side signing wallet for sending and receiving [Banano](https://github.com/bananocoin/banano)
-on your [desktop](https://github.com/bananocoin/bananovault/releases) or [in your browser](https://vault.banano.cc)
+Kei Wallet is the standalone, non-custodial exit door for assets earned in Kei games. It signs locally in the browser: private keys and seeds are never sent to a node or backend.
 
-![BananoVault Screenshot](https://i.imgur.com/DWlPQdM.png)
-___
+This repository is a GitHub fork of [BananoVault](https://github.com/BananoCoin/bananovault), which is itself a fork of [NanoVault](https://github.com/cronoh/nanovault). The current wallet surface is a small TypeScript application using the merged `kei-transaction` SDK; the original Angular application remains in `legacy-bananovault/` for provenance and reference. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
-# Table of Contents
-* [Install](#install-bananovault)
-* [Bugs/Feedback](#bugsfeedback)
-* [Application Structure](#application-structure)
-* [Development Prerequisites](#development-prerequisites)
-* [Development Guide](#development-guide)
-* [Acknowledgements](#acknowledgements)
+## Current capability
 
+- Connects to the public Kei testnet by default. Testnet Kei has no value and the chain may reset.
+- Supports an explicit offline mock network and a user-supplied testnet node URL.
+- Shows the account address, Kei balance, token balances, item inventory, and claim bundles held by the wallet.
+- Imports claim bundles and provides claim-all.
+- Imports and persists a seed locally through the SDK seed store. No custodian or recovery service exists.
+- Implements `on-request`, `never`, and testing-only `always` seed reveal policies, plus global streamer mode.
+- Blocks an outbound `fetch` before transport if its URL, headers, or body contain a seed known to the wallet.
 
-# Install BananoVault
-BananoVault is available on your desktop (Windows/Mac/Linux) - just head over to the [releases section](https://github.com/bananocoin/bananovault/releases) and download the latest version for your OS.
+Market offers, active swaps, and trade history are deliberately shown as unavailable. M5's swap blocks and `@keicoin/market` have now merged into `kei-transaction`, but `@keicoin/market` is not published to npm, and this wallet installs the SDK from npm rather than through a workspace link — so there is still nothing to read them with, and an empty-looking market would be misleading. Publishing that package is what unblocks the panel.
 
-You can also use BananoVault from any device on the web at [vault.banano.cc](https://vault.banano.cc)
+## Security model
 
+The app uses `kei-transaction`; it does not implement key derivation or signing itself. A seed is generated or imported client-side and kept in browser storage. Browser storage is not durable, so back up any wallet that holds value.
 
-# Bugs/Feedback
-If you run into any issues, please use the [GitHub Issue Tracker](https://github.com/bananocoin/bananovault/issues) or head over to our [Discord Server](https://chat.banano.cc/)!
-We are continually improving and adding new features based on the feedback you provide, so please let your opinions be known!
+Seed reveal follows SPEC §6.6:
 
-To get an idea of some of the things that are planned for the near future, check out the [Road Map](https://github.com/bananocoin/bananovault/wiki/Road-Map).
+- `on-request` requires a plain-language risk confirmation, renders the seed only after that request, keeps it blurred, and makes it legible only while pressed.
+- `never` does not read or render the seed.
+- `always` is conspicuously marked for local testing only.
+- Streamer mode overrides every policy and immediately removes any seed-bearing DOM node.
+- There is no copy button, telemetry, analytics, or crash reporter.
+- Arbitrary error text is never echoed into the UI.
 
-___
+The transport guard is defense in depth. The underlying SDK still bears the primary responsibility to submit public signed blocks rather than secrets.
 
-#### Everything below is only for contributing to the development of BananoVault
-#### To download BananoVault go to the [releases section](https://github.com/bananocoin/bananovault/releases), or use the web wallet at [vault.banano.cc](https://vault.banano.cc)
+## Development
 
-___
+Requirements: Node.js 22.12 or newer and the published `kei-transaction` 0.2 packages.
 
-# Application Structure
-
-The application is broken into a few separate pieces:
-
-- [BananoVault](https://github.com/bananocoin/bananovault) - The main wallet application (UI + Seed Generation/Block Signing/Etc).
-- [BananoVault-Server](https://github.com/bananocoin/bananovault-server) - Serves the Wallet UI and brokers public communication between the wallet and the Banano Node.
-- [BananoVault-WS](https://github.com/bananocoin/bananovault-ws) - Websocket server that receives new blocks from the Banano node and sends them in real time to the wallet ui.
-
-
-# Development Prerequisites
-- Node Package Manager: [Install NPM](https://www.npmjs.com/get-npm)
-- Angular CLI: `npm install -g @angular/cli`
-
-
-# Development Guide
-#### Clone repository and install dependencies
-```bash
-git clone https://github.com/bananocoin/bananovault
-cd bananovault
+```sh
 npm install
+npm run typecheck
+npm test
+npm run build
 ```
 
-#### Run the wallet in dev mode (use http://localhost:4200)
-```bash
-npm run wallet:dev
-```
+Run `npm run dev` for the local Vite server. Unit tests use fakes and jsdom; they do not contact a network.
 
-#### Run the wallet in dev mode with ledger support (use https://localhost:4200, and ignore the ssl cert error)
-```bash
-npm run wallet:dev-ssl
-```
+## Status and limits
 
-## Build Wallet (For Production)
-Build a production version of the wallet for web:
-```bash
-npm run wallet:build
-```
+This is an M6 development slice, not a mainnet wallet. Mainnet is not open. Testnet balances can disappear, the network can be unavailable, and claim discovery is not global: a game must hand the wallet the proof for an entitlement before it can be listed or claimed.
 
-Build a production version of the wallet for desktop: *(Required for all desktop builds)*
-```bash
-npm run wallet:build-desktop
-```
-
-## Desktop Builds
-
-*All desktop builds require that you have built a desktop version of the wallet before running!*
-
-Run the desktop wallet in dev mode:
-```bash
-npm run desktop:dev
-```
-
-Build the desktop wallet for your local OS (Will be in `dist-desktop`):
-```bash
-npm run desktop:local
-```
-
-Build the desktop wallet for Windows+Mac+Linux (May require dependencies for your OS [View them here](https://www.electron.build/multi-platform-build)):
-```bash
-npm run desktop:full
-```
-
-## Running unit tests
-
-Run `ng test` to execute the unit tests via [Karma](https://karma-runner.github.io).
-
-## Running end-to-end tests
-
-Run `ng e2e` to execute the end-to-end tests via [Protractor](http://www.protractortest.org/).
-
-# Acknowledgements
-Special thanks to the following!
-- [cronoh/nanovault](https://github.com/cronoh) - Creator of nanovault
-- [numtel/nano-webgl-pow](https://github.com/numtel/nano-webgl-pow) - WebGL PoW Implementation
-- [jaimehgb/RaiBlocksWebAssemblyPoW](https://github.com/jaimehgb/RaiBlocksWebAssemblyPoW) - CPU PoW Implementation
-- [dcposch/blakejs](https://github.com/dcposch/blakejs) - Blake2b Implementation
-- [dchest/tweetnacl-js](https://github.com/dchest/tweetnacl-js) - Cryptography Implementation
-
- If you have found BananoVault useful and are feeling generous, you can donate to the original author's nano address: `xrb_318syypnqcgdouy3p3ekckwmnmmyk5z3dpyq48phzndrmmspyqdqjymoo8hj`
+New Kei Wallet work is MIT-licensed under [LICENSE](./LICENSE). Upstream licensing evidence and attribution are recorded separately because the upstream repositories omit standalone license texts.

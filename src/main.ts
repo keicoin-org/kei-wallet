@@ -1,12 +1,13 @@
-import { enableProdMode } from '@angular/core';
-import { platformBrowserDynamic } from '@angular/platform-browser-dynamic';
+import './style.css'
+import { storedSeeds } from './sdk/connect'
+import { installSeedTransportGuard } from './security/transport-guard'
+import { App } from './ui/app'
 
-import { AppModule } from './app/app.module';
-import { environment } from './environments/environment';
+installSeedTransportGuard(storedSeeds)
 
-if (environment.production) {
-  enableProdMode();
+const container = document.querySelector<HTMLDivElement>('#app')
+if (!container) {
+  throw new Error('#app not found in index.html')
 }
 
-platformBrowserDynamic().bootstrapModule(AppModule)
-  .catch(err => console.log(err));
+void new App(container).start()
