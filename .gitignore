@@ -1,18 +1,32 @@
 # See http://help.github.com/ignore-files/ for more about ignoring files.
 
-# compiled output
-/dist
-/dist-desktop
-/tmp
-/out-tsc
-/desktop-app/dist
-/desktop-app/build
-
 # dependencies
-/node_modules
+node_modules/
+**/node_modules/
+
+# build output
+dist/
+dist-desktop/
+out-tsc/
+coverage/
+*.tsbuildinfo
+
+# legacy app (Angular 5) build/tooling artifacts
+legacy-bananovault/dist/
+legacy-bananovault/dist-desktop/
+legacy-bananovault/tmp/
+legacy-bananovault/out-tsc/
+legacy-bananovault/desktop-app/dist/
+legacy-bananovault/desktop-app/build/
+legacy-bananovault/.sass-cache/
+legacy-bananovault/connect.lock/
+legacy-bananovault/libpeerconnection.log
+legacy-bananovault/typings/
+legacy-bananovault/e2e/*.js
+legacy-bananovault/e2e/*.map
 
 # IDEs and editors
-/.idea
+.idea/
 .project
 .classpath
 .c9/
@@ -28,18 +42,9 @@
 !.vscode/extensions.json
 
 # misc
-/.sass-cache
-/connect.lock
-/coverage
-/libpeerconnection.log
 npm-debug.log
 testem.log
 yarn-error.log
-/typings
-
-# e2e
-/e2e/*.js
-/e2e/*.map
 
 # System Files
 .DS_Store
