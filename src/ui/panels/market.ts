@@ -3,15 +3,16 @@ import { h } from '../dom'
 /**
  * SPEC §10.2 asks the wallet for "open offers, active swaps, trade history".
  * §9.2's `swap_offer`/`swap_accept`/`swap_cancel` block kinds and the
- * `@keicoin/market` package that reads them (SPEC §10.1, M5) have since merged
- * into kei-transaction — but `@keicoin/market` is not published to npm, and
- * this wallet installs the SDK from npm rather than from a workspace link.
- * There is still nothing this panel could import, so it keeps saying so
- * plainly rather than rendering empty lists that would read as "no offers
- * exist" instead of "this cannot be shown yet".
+ * `@keicoin/market` package that reads them (SPEC §10.1, M5) are merged into
+ * kei-transaction and published — `@keicoin/market@0.1.0`, since 2 August 2026.
  *
- * What unblocks it is a publish, not more code here: once `@keicoin/market`
- * is on npm, this panel wires up against it.
+ * So this panel is no longer blocked; it is simply not wired up yet, and this
+ * says which of those two it is. It still refuses to render empty lists,
+ * because "no offers exist" and "this wallet never asked" look identical to a
+ * player and only one of them is true.
+ *
+ * Wiring it means bumping the `kei-transaction` dependency to ^0.3.0, adding
+ * `@keicoin/market`, and reading offers through `createMarket`.
  */
 export function renderMarketPanel(): HTMLElement {
   return h(
@@ -21,7 +22,7 @@ export function renderMarketPanel(): HTMLElement {
     h(
       'p',
       { class: 'banner banner-warn' },
-      'Not available. Swap offers, active swaps, and trade history (SPEC §9.2 / M5) have merged into kei-transaction, but @keicoin/market is not published yet, so this wallet has nothing to read them with. This is an interface gap, not empty data.',
+      'Not shown yet. Swap offers, active swaps, and trade history (SPEC §9.2 / M5) exist and are published as @keicoin/market, but this wallet does not read them yet. This is an interface gap, not empty data — an empty list here would mean "nobody asked", not "no offers exist".',
     ),
   )
 }

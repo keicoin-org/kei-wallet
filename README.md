@@ -14,7 +14,7 @@ This repository is a GitHub fork of [BananoVault](https://github.com/BananoCoin/
 - Implements `on-request`, `never`, and testing-only `always` seed reveal policies, plus global streamer mode.
 - Blocks an outbound `fetch` before transport if its URL, headers, or body contain a seed known to the wallet.
 
-Market offers, active swaps, and trade history are deliberately shown as unavailable. M5's swap blocks and `@keicoin/market` have now merged into `kei-transaction`, but `@keicoin/market` is not published to npm, and this wallet installs the SDK from npm rather than through a workspace link — so there is still nothing to read them with, and an empty-looking market would be misleading. Publishing that package is what unblocks the panel.
+Market offers, active swaps, and trade history are shown as not-yet-available. M5's swap blocks and `@keicoin/market@0.1.0` are merged and published, so the panel is no longer blocked — it is simply not wired up. Wiring it means moving to `kei-transaction` ^0.3.0, adding `@keicoin/market`, and reading offers through `createMarket`. Until then the panel says so rather than rendering an empty list, because "no offers exist" and "this wallet never asked" look identical to a player.
 
 ## Security model
 
