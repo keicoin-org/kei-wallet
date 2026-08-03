@@ -13,8 +13,18 @@ This repository is a GitHub fork of [BananoVault](https://github.com/BananoCoin/
 - Imports and persists a seed locally through the SDK seed store. No custodian or recovery service exists.
 - Implements `on-request`, `never`, and testing-only `always` seed reveal policies, plus global streamer mode.
 - Blocks an outbound `fetch` before transport if its URL, headers, or body contain a seed known to the wallet.
+- Shows this wallet's own open offers and settled trades, and cancels an offer to release what it locked.
 
-Market offers, active swaps, and trade history are shown as not-yet-available. M5's swap blocks and `@keicoin/market@0.1.0` are merged and published, so the panel is no longer blocked — it is simply not wired up. Wiring it means moving to `kei-transaction` ^0.3.0, adding `@keicoin/market`, and reading offers through `createMarket`. Until then the panel says so rather than rendering an empty list, because "no offers exist" and "this wallet never asked" look identical to a player.
+### What the market panel can and cannot show
+
+It shows **your** offers and **your** settled trades, read from this wallet's own chain through `kei.market.mine()` and `kei.market.trades()`. It does not show the network's order book, and no wallet can: an offer lives on the chain of whoever wrote it (SPEC §9.1), and Kei deliberately ships no indexer to gather them (§9.4), so listing every offer would mean already knowing every account. A wallet can only report chains it knows.
+
+The empty state is worded to keep that distinction, because "no offers exist" and "this wallet never asked" look identical to a player and only one of them is something this wallet can actually establish.
+
+Two things the panel is careful about, both of which are easy to get backwards:
+
+- **An expired offer is still acceptable.** Expiry is advisory and the ledger never enforces it (SPEC §9.3), so the panel marks an expired offer as *still acceptable* rather than implying it is safe. Cancelling is what actually releases the lock.
+- **A trade's `mine` flag does not mean you sold it.** It is true whenever this wallet was either party, so the seller is identified by comparing `seller` against the wallet's address.
 
 ## Security model
 

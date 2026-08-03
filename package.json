@@ -16,7 +16,7 @@
     "typecheck": "tsc -p tsconfig.json --noEmit"
   },
   "dependencies": {
-    "kei-transaction": "^0.2.0"
+    "kei-transaction": "^0.3.0"
   },
   "devDependencies": {
     "jsdom": "^29.1.1",
