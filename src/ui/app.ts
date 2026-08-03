@@ -1,4 +1,12 @@
-import { Kei, type ClaimBundle, type PendingClaim, type RevealPolicy, type WalletSummary } from 'kei-transaction'
+import {
+  Kei,
+  type ClaimBundle,
+  type Offer,
+  type PendingClaim,
+  type RevealPolicy,
+  type Trade,
+  type WalletSummary,
+} from 'kei-transaction'
 import { connectWallet, validateImportedSeed } from '../sdk/connect'
 import { confirm, initialRevealState, withHeld, withStreamerMode, type RevealState } from '../security/reveal'
 import { loadSettings, saveSettings, type Settings } from '../state/settings'
@@ -28,6 +36,8 @@ export class App {
   private reveal: RevealState
   private kei: Kei | null = null
   private summary: WalletSummary | null = null
+  private offers: readonly Offer[] = []
+  private trades: readonly Trade[] = []
   private status: Status | null = null
   private unsubscribe: (() => void) | null = null
 
@@ -47,6 +57,8 @@ export class App {
     this.kei?.close()
     this.kei = null
     this.summary = null
+    this.offers = []
+    this.trades = []
 
     const network = overrides.network ?? this.settings.network
     const nodeUrl = overrides.nodeUrl ?? this.settings.nodeUrl
@@ -68,8 +80,13 @@ export class App {
       this.unsubscribe = kei.wallet.on('change', (summary) => {
         this.summary = summary
         this.render()
+        // A swap settling is a balance change, so this is the signal that the
+        // market view is stale. Fire and forget: a failed read must not turn a
+        // successful balance update into an error.
+        void this.refreshMarket()
       })
       this.summary = await kei.wallet.summary()
+      await this.refreshMarket()
       this.status = null
     } catch (error) {
       this.reportUnexpected(error, 'Could not connect the wallet. Check your settings and try again.')
@@ -95,6 +112,46 @@ export class App {
       this.status = { kind: 'info', text: 'Faucet sent test Kei.' }
     } catch (error) {
       this.reportUnexpected(error, 'The faucet failed. It only works on the mock network and a testnet you actually run.')
+    }
+    this.render()
+  }
+
+  /**
+   * Both reads are scoped to this wallet's own chain, which is the only scope
+   * a wallet can honestly offer: an offer lives on its author's chain and Kei
+   * ships no indexer (SPEC §9.1, §9.4).
+   *
+   * A market node that is unreachable or lagging must not take the balances
+   * down with it, so a failure here empties the two lists and leaves the rest
+   * of the wallet alone.
+   */
+  private async refreshMarket(): Promise<void> {
+    const kei = this.kei
+    if (!kei) return
+    try {
+      const [offers, trades] = await Promise.all([
+        kei.market.mine({ state: 'open' }),
+        kei.market.trades({ last: 10 }),
+      ])
+      if (this.kei !== kei) return
+      this.offers = offers
+      this.trades = trades
+    } catch {
+      if (this.kei !== kei) return
+      this.offers = []
+      this.trades = []
+    }
+    this.render()
+  }
+
+  private async handleCancelOffer(hash: string): Promise<void> {
+    if (!this.kei) return
+    try {
+      await this.kei.market.cancel(hash)
+      this.status = { kind: 'info', text: 'Offer cancelled, and what it locked is yours again.' }
+      await this.refreshMarket()
+    } catch (error) {
+      this.reportUnexpected(error, 'Could not cancel that offer. It may already have been accepted.')
     }
     this.render()
   }
@@ -193,7 +250,9 @@ export class App {
               onClaimAll: () => void this.handleClaimAll(),
               onAddBundle: (json) => void this.handleAddBundle(json),
             }),
-            renderMarketPanel(),
+            renderMarketPanel(kei.address, this.offers, this.trades, {
+              onCancel: (hash) => void this.handleCancelOffer(hash),
+            }),
             renderSeedPanel(this.reveal, () => kei.seed, {
               onConfirm: () => {
                 this.reveal = confirm(this.reveal)
