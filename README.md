@@ -4,6 +4,8 @@ Kei Wallet is the standalone, non-custodial exit door for assets earned in Kei g
 
 This repository is a GitHub fork of [BananoVault](https://github.com/BananoCoin/bananovault), which is itself a fork of [NanoVault](https://github.com/cronoh/nanovault). The current wallet surface is a small TypeScript application using the merged `kei-transaction` SDK; the original Angular application remains in `legacy-bananovault/` for provenance and reference. See [THIRD_PARTY_NOTICES.md](./THIRD_PARTY_NOTICES.md).
 
+The plan to make this the canonical hosted wallet at `wallet.keicoin.org` — history, estimated value, a phone-installable PWA, and the game-login browser extension — is specified in [docs/canonical-wallet/](docs/canonical-wallet/SPEC.md), with milestones in [MILESTONES.yaml](docs/canonical-wallet/MILESTONES.yaml) and the rollout in [MIGRATION.md](docs/canonical-wallet/MIGRATION.md).
+
 ## Current capability
 
 - Connects to the public Kei testnet by default. Testnet Kei has no value and the chain may reset.

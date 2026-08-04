@@ -1,0 +1,346 @@
+# Milestones for the canonical wallet (docs/canonical-wallet/SPEC.md).
+#
+# Named milestones, deliberately — the root spec retired M-numbers and says not
+# to mint new ones. Order is dependency order; independent milestones may run
+# concurrently. Every acceptance entry is written to be checkable by a person
+# or an agent with no interpretation: a command whose output decides it, or an
+# observable a screenshot/curl can settle.
+#
+# House rule carried from the workspace: only repos with CI get "green checks"
+# language; kei-wallet HAS CI-less history, so each milestone names the exact
+# local commands that gate it, and they run in CI once a workflow exists.
+
+spec: canonical-wallet
+version: 1
+track: surfaces            # root SPEC §13
+repository: kei-wallet
+
+milestones:
+  - id: sdk-current
+    title: The wallet builds against the current SDK
+    goal: >
+      Replace kei-transaction ^0.3.0 with the current published 0.8.x line so
+      every later milestone builds on the SDK that actually exists. The market
+      panel, claims panel, and seed store are the expected breakage surface.
+    depends_on: []
+    deliverables:
+      - path: package.json
+        what: kei-transaction pinned to the current published 0.8.x.
+      - path: src/**
+        what: Compile and behaviour fixes for the 0.3 → 0.8 surface changes;
+          no feature changes ride along.
+      - path: README.md
+        what: The "published kei-transaction 0.2 packages" requirement line
+          corrected to the pinned version.
+    acceptance:
+      - id: typecheck
+        check: npm run typecheck exits 0
+      - id: tests
+        check: npm test exits 0 (vitest, jsdom fakes — no network)
+      - id: testnet-smoke
+        check: >
+          npm run dev against the public testnet
+          (https://testnet.keicoin.org/rpc): wallet summary, claims list, and
+          market panel (own offers + settled trades) all render without console
+          errors. Recorded as a dated note in the PR description.
+
+  - id: canonical-origin
+    title: wallet.keicoin.org exists and serves the wallet
+    goal: >
+      Assets-only Cloudflare Worker in the keicoin.org zone, provisioned custom
+      domain, strict headers. Fixes the NXDOMAIN as a side effect of the first
+      deploy (SPEC §1.1).
+    depends_on: [sdk-current]
+    deliverables:
+      - path: wrangler.jsonc
+        what: Assets-only Worker config; custom_domain wallet.keicoin.org;
+          html_handling and 404 handling matching keicoin-site's proven shape.
+      - path: public/_headers
+        what: The CSP and header set of SPEC §1.2, including sw.js no-cache.
+      - path: package.json
+        what: '"deploy": "npm run build && wrangler deploy" — build inside the
+          script, per the stale-dist lesson (SPEC §1.3).'
+    acceptance:
+      - id: dns
+        check: nslookup wallet.keicoin.org resolves (no NXDOMAIN)
+      - id: serves
+        check: curl -sI https://wallet.keicoin.org returns 200 with the
+          Content-Security-Policy header of SPEC §1.2
+      - id: csp-clean
+        check: >
+          Headless Chromium (swiftshader flags; 127.0.0.1 for local runs) loads
+          the deployed origin with CSP enforced — zero violation reports, zero
+          console errors.
+      - id: not-found
+        check: curl -s -o /dev/null -w '%{http_code}' https://wallet.keicoin.org/nope returns 404
+
+  - id: history-series
+    title: Per-asset balances over time
+    goal: >
+      The balance series of SPEC §2 — client-side fold over accountHistory,
+      decimal strings end-to-end, advisory-time honesty, IndexedDB cache — and
+      the history panel that draws it.
+    depends_on: [sdk-current]
+    deliverables:
+      - path: src/history/series.ts
+        what: balanceSeries() with { points, untimed, gappedFrom } per SPEC §2.5.
+      - path: src/history/cache.ts
+        what: IndexedDB cache keyed (network, address, frontier); extend-only
+          refresh; cleared by the existing forget-wallet path.
+      - path: src/ui/panels/history.ts
+        what: Inline-SVG chart, one line per asset ever held, pending-receivable
+          annotation, advisory-time and gap captions.
+      - path: tests/history.test.ts
+        what: The deterministic tests below, against the SDK mock network.
+    acceptance:
+      - id: deterministic-fold
+        check: >
+          Test: a mock chain with a known block sequence (receive Kei, receive
+          token, send Kei, burn token) yields the exact expected point list,
+          amounts compared as decimal strings.
+      - id: receivables-excluded
+        check: >
+          Test: a pending (unreceived) mint changes no balance point; it appears
+          only in the pending annotation. Receiving it adds exactly one point.
+      - id: precision
+        check: >
+          Test: an amount exceeding Number.MAX_SAFE_INTEGER round-trips the
+          series and cache without loss (string equality on the raw value).
+      - id: untimed-honesty
+        check: >
+          Test: blocks with missing local_timestamp produce untimed > 0 and the
+          panel renders the "placed by height" caption.
+      - id: cache-extends
+        check: >
+          Test: with a warm cache at frontier F, adding one block fetches only
+          above F (mock records request counts) and appends one point.
+
+  - id: value-model
+    title: Kei-denominated estimated value, provenance on every number
+    goal: >
+      SPEC §3 — portfolio value and value-over-time in Kei, rates tagged
+      observed / issuer-quoted / unvalued, no fiat path in existence.
+    depends_on: [history-series]
+    deliverables:
+      - path: src/value/estimate.ts
+        what: portfolioValue() and valueSeries() with per-asset provenance.
+      - path: src/ui/panels/wallet-summary.ts
+        what: Current estimate with provenance tags and the "N tokens unvalued"
+          count beside the total.
+      - path: src/ui/panels/history.ts
+        what: Value line added, with the "priced at today's rates" caption where
+          that is what it is (SPEC §3.3).
+      - path: tests/value.test.ts
+        what: The tests below.
+    acceptance:
+      - id: provenance-required
+        check: >
+          Test: every rendered value carries exactly one provenance tag; a token
+          with no rate is excluded from the total AND counted as unvalued —
+          asserting both directions of SPEC §3.2's no-silence rule.
+      - id: one-way-never-values
+        check: >
+          Test: a token whose on-chain swap policy is one-way is unvalued even
+          when an issuer rate is fetchable.
+      - id: observed-beats-quoted
+        check: >
+          Test: with both settled trades and a two-way issuer quote present, the
+          observed median wins and is labelled observed.
+      - id: no-fiat-in-bundle
+        check: >
+          npm run build && grep -ri "coingecko\|/simple/price\|vs_currencies"
+          dist/ returns nothing. (legacy-bananovault/ is not built and not
+          shipped; the check runs on dist/ only.)
+
+  - id: pwa-install
+    title: Phone-installable PWA
+    goal: >
+      SPEC §4 — manifest, hand-written service worker, truthful offline,
+      update-on-reload, backup prompt at install.
+    depends_on: [canonical-origin]
+    deliverables:
+      - path: public/manifest.webmanifest
+        what: Name, short_name, standalone display, start_url, colors.
+      - path: public/icons/
+        what: PNG 192, 512, maskable 512, apple-touch-icon (Pillow-generated;
+          PNG, never ICO).
+      - path: src/sw.ts
+        what: The whole worker of SPEC §4.2 — precache shell, cache-first for
+          precached assets, network-only for everything else, old-cache cleanup.
+          Small enough to read in one sitting; zero dependencies.
+      - path: vite.config.ts
+        what: SW build entry plus the ~20-line precache-manifest plugin.
+      - path: src/ui/app.ts
+        what: Update-ready banner wired to registration.waiting; offline
+          staleness banner; install offer in settings behind
+          beforeinstallprompt; backup prompt in the install flow.
+      - path: tests/sw.test.ts
+        what: The cache-policy tests below.
+    acceptance:
+      - id: installable
+        check: >
+          Headless Chromium against the deployed origin: manifest parses, SW
+          registers, installability criteria pass (Lighthouse PWA audit or
+          equivalent devtools protocol check).
+      - id: rpc-never-cached
+        check: >
+          Test: a POST to any /rpc URL passes through the SW fetch handler
+          untouched — not cached, not served from cache when offline, not
+          queued.
+      - id: offline-truthful
+        check: >
+          With the SW active, going offline and reloading renders the shell,
+          shows cached balances behind the "offline — as of" banner, and no
+          value renders without the banner present.
+      - id: no-skipwaiting
+        check: >
+          Test + grep: sw.ts contains no skipWaiting call; a waiting worker
+          activates only after user-initiated reload.
+      - id: sw-replaceable
+        check: curl -sI https://wallet.keicoin.org/sw.js shows Cache-Control no-cache
+
+  - id: ext-provider-login
+    title: Extension with connect and login
+    goal: >
+      SPEC §5.2–§5.5 — MV3 extension in extension/, closed four-method
+      provider, per-origin connect grants, domain-separated origin-bound login
+      signing, published verification recipe.
+    depends_on: [sdk-current]
+    external:
+      - repo: kei-transaction
+        what: verifyLogin({ address, challenge, origin, signature }) helper.
+        note: >
+          Convenience only — the acceptance below verifies with a generic
+          ed25519 library against the published algorithm, so this milestone
+          does not block on the SDK release.
+    deliverables:
+      - path: extension/manifest.json
+        what: MV3, Chrome + Firefox; minimal permissions (storage, the
+          activeTab/scripting set the bridge needs — enumerated, justified).
+      - path: extension/background.ts
+        what: Keystore (chrome.storage.local, optional AES-GCM passphrase),
+          allowlist dispatch of exactly four methods, login digest per SPEC
+          §5.5, per-origin grant store.
+      - path: extension/content.ts
+        what: postMessage ↔ runtime relay; provider injection; carries nothing
+          secret.
+      - path: extension/popup/
+        what: Approval and settings UI, including per-origin revocation.
+      - path: extension/demo/
+        what: Demo page exercising ping, connect, login — including deny paths.
+      - path: docs/canonical-wallet/LOGIN-VERIFICATION.md
+        what: The verification algorithm, a worked example with test vectors,
+          and the bold replay-nonce requirement for games.
+      - path: extension/tests/
+        what: The tests below.
+    acceptance:
+      - id: closed-method-set
+        check: >
+          Test: any method outside the four is rejected by the background
+          allowlist with a fix-naming error; no code path from a page message
+          reaches signing except the four.
+      - id: preimage-disjoint
+        check: >
+          Test: the login preimage prefix ("kei-login-v1" || 0x00) differs from
+          the node's state-block and asset-block signing preambles — pinned
+          against the constants, per SPEC §5.5, so a future block type breaks
+          the build not the bank.
+      - id: origin-bound
+        check: >
+          Test: a signature produced for origin A fails verification presented
+          as origin B with the same challenge.
+      - id: third-party-verify
+        check: >
+          Test: a login signature verifies using a generic ed25519 library and
+          only { address, origin, challenge } — no code of ours on the verify
+          side.
+      - id: no-secret-crosses-bridge
+        check: >
+          Test: instrument the content-script relay through connect and login;
+          assert no message payload ever contains the seed or a private key
+          (byte-level scan, same posture as the transport guard).
+      - id: connect-grant-scope
+        check: >
+          Manual (recorded with screenshots in the PR): first connect prompts
+          with the origin shown; grant persists; revocation in settings makes
+          the next request prompt again.
+
+  - id: ext-send
+    title: Extension send — explicit, approved, on-chain
+    goal: >
+      SPEC §5.6 — kei_send builds, signs, and publishes in the background
+      worker; the page gets a hash; the game's proof is its own receivable.
+    depends_on: [ext-provider-login]
+    deliverables:
+      - path: extension/background.ts
+        what: Send construction via bundled kei-transaction, work fetch,
+          publish; string-only amounts.
+      - path: extension/popup/
+        what: The approval popup of SPEC §5.6 — origin, destination, amount,
+          balance-after; deny equal in weight to approve; extension-owned UI
+          only.
+      - path: extension/demo/
+        what: Demo page extended with the send flow and a mock "game server"
+          that matches the receivable.
+    acceptance:
+      - id: e2e-mock-send
+        check: >
+          Test against the SDK mock network: demo page requests kei_send, test
+          approves in the popup, block publishes, the game-server side sees the
+          receivable and matches amount as a raw string. Deny path: no block,
+          error names the denial.
+      - id: always-prompts
+        check: >
+          Test: two identical consecutive sends produce two approval prompts;
+          no grant, flag, or storage key exists that suppresses the prompt.
+      - id: string-amounts-only
+        check: >
+          Test: amount passed as a JS number is rejected with an error naming
+          the string requirement; '0.1' avoids float paths end-to-end (raw
+          comparison test).
+      - id: page-never-signs
+        check: >
+          Test: the response to kei_send contains only { hash }; no signature,
+          no block body, no key material.
+
+  - id: canonical-launch
+    title: wallet.keicoin.org is canonical, and everything says so
+    goal: >
+      The migration completes (MIGRATION.md phases done), the docs point one
+      way, and the legacy price model is dead on the record.
+    depends_on: [canonical-origin, history-series, value-model, pwa-install, ext-provider-login, ext-send]
+    external:
+      - repo: keicoin-site
+        what: Site copy links the standalone wallet to https://wallet.keicoin.org
+          (content.ts wallet passages); a line stating the extension is optional.
+      - repo: kei-transaction
+        what: verifyLogin shipped in a published release; LOGIN-VERIFICATION.md
+          links the released version.
+    deliverables:
+      - path: README.md
+        what: Canonical URL stated at the top; PWA install and extension
+          sections; store listing links once published.
+      - path: docs/canonical-wallet/MIGRATION.md
+        what: Every phase checked off with dates — the document is the record.
+      - path: legacy-bananovault/README-KEI.md
+        what: Tombstone note — provenance only, never built, never shipped;
+          price.service.ts named as wrong-asset, wrong-model, replaced by SPEC §3.
+    acceptance:
+      - id: one-canonical-url
+        check: >
+          grep across kei-wallet and keicoin-site finds no hosted-wallet URL
+          other than https://wallet.keicoin.org.
+      - id: stores
+        check: >
+          Extension listed (or in review, linked) on Chrome Web Store and AMO;
+          unpacked-load dev instructions verified from a clean checkout.
+      - id: fresh-device
+        check: >
+          Manual end-to-end on a phone (recorded in the PR): install the PWA
+          from wallet.keicoin.org, import a testnet seed, see balances +
+          history + estimated value with provenance tags, all offline-truthful
+          on airplane mode.
+      - id: acceptance-7-still-holds
+        check: >
+          Root spec acceptance criterion 7 re-verified on the canonical origin:
+          items earned in a game are visible with the game not running.
