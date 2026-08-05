@@ -215,3 +215,29 @@ button:disabled {
   filter: none;
   user-select: text;
 }
+.item-name {
+  display: block;
+  font-weight: 600;
+}
+
+.item-description,
+.item-stats {
+  display: block;
+  color: #6b6250;
+  margin-top: 0.2rem;
+  font-size: 0.82rem;
+}
+
+.item-stats {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+}
+
+.item-image {
+  display: block;
+  width: 2rem;
+  height: 2rem;
+  object-fit: cover;
+  border-radius: 4px;
+  margin: 0.3rem 0;
+  border: 1px solid var(--line);
+}
