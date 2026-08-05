@@ -1,5 +1,7 @@
-import type { WalletSummary } from 'kei-transaction'
+import type { ItemHolding, WalletSummary } from 'kei-transaction'
 import { h } from '../dom'
+
+type ItemStats = NonNullable<ItemHolding['stats']>
 
 export interface SummaryCallbacks {
   onFaucet(): void
@@ -44,7 +46,7 @@ export function renderSummaryPanel(
               'li',
               {},
               h('span', { class: 'balance-amount' }, `${token.amount} ${token.symbol}`),
-              h('span', { class: 'balance-meta' }, ` — ${token.name}, issued by ${short(token.issuer)}`),
+              h('span', { class: 'balance-meta' }, ` â€” ${token.name}, issued by ${short(token.issuer)}`),
             ),
           ),
         )
@@ -62,8 +64,8 @@ export function renderSummaryPanel(
               h('span', { class: 'item-name' }, `${item.name} (${item.symbol})`),
               item.image ? h('img', { src: item.image, alt: `${item.name} image`, class: 'item-image' }) : null,
               item.description ? h('span', { class: 'item-description' }, item.description) : null,
-              item.stats ? h('span', { class: 'item-stats' }, `Stats: ${formatItemStats(item.stats as Record<string, unknown>)}`) : null,
-              h('span', { class: 'balance-meta' }, ` — x${item.count}, issued by ${short(item.issuer)}`),
+              item.stats ? h('span', { class: 'item-stats' }, `Stats: ${formatItemStats(item.stats)}`) : null,
+              h('span', { class: 'balance-meta' }, ` â€” x${item.count}, issued by ${short(item.issuer)}`),
             ),
           ),
         )
@@ -92,7 +94,7 @@ export function renderSummaryPanel(
     h('h2', {}, 'Wallet'),
     renderNetworkBanner(network),
     h('p', { class: 'address' }, h('strong', {}, 'Address: '), address),
-    h('p', { class: 'balance-headline' }, summary ? `${summary.kei} KEI` : 'Loading…'),
+    h('p', { class: 'balance-headline' }, summary ? `${summary.kei} KEI` : 'Loadingâ€¦'),
     h(
       'button',
       { type: 'button', class: 'secondary', onclick: () => callbacks.onFaucet() },
@@ -107,14 +109,12 @@ export function renderSummaryPanel(
 }
 
 function short(address: string): string {
-  return address.length > 14 ? `${address.slice(0, 10)}…${address.slice(-4)}` : address
+  return address.length > 14 ? `${address.slice(0, 10)}â€¦${address.slice(-4)}` : address
 }
 
-function formatItemStats(stats: Record<string, unknown>): string {
-  const lines: string[] = []
-  for (const key of Object.keys(stats).sort()) {
-    const value = stats[key]
-    lines.push(`${key}: ${typeof value === 'object' ? JSON.stringify(value) : String(value)}`)
-  }
-  return lines.join(' • ')
+function formatItemStats(stats: ItemStats): string {
+  return Object.entries(stats)
+    .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+    .map(([key, value]) => `${key}: ${value}`)
+    .join(' â€¢ ')
 }

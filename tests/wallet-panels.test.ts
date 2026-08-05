@@ -46,6 +46,10 @@ describe('wallet panels', () => {
     expect(panel.textContent).toContain('7 GEM')
     expect(panel.textContent).toContain('Sword')
     expect(panel.textContent).toContain('public Kei testnet')
+    // Every balance and item row carries the separator a CP1252 byte in this
+    // panel's source decoded to U+FFFD instead.
+    expect(panel.textContent).toContain('— Gems, issued by')
+    expect(panel.textContent).not.toContain('�')
   })
 
   test('renders item metadata when supplied by wallet summary', () => {
@@ -73,9 +77,9 @@ describe('wallet panels', () => {
 
     expect(panel.textContent).toContain('Magic Ring')
     expect(panel.textContent).toContain('A ring that glows.')
-    expect(panel.textContent).toContain('attack: 4')
-    expect(panel.textContent).toContain('magic: 12')
+    expect(panel.textContent).toContain('attack: 4 • magic: 12')
     expect(image?.src).toBe('https://example.com/ring.png')
+    expect(panel.textContent).not.toContain('�')
   })
 
   test('renders pending claims and invokes claim-all', () => {
