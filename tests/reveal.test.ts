@@ -1,5 +1,7 @@
-import { describe, expect, test, vi } from 'vitest'
+import { beforeEach, describe, expect, test, vi } from 'vitest'
 import { confirm, initialRevealState, mayRenderSeed, withHeld, withStreamerMode } from '../src/security/reveal'
+import { saveSettings } from '../src/state/settings'
+import { App } from '../src/ui/app'
 import { renderSeedPanel } from '../src/ui/panels/seed-reveal'
 
 const seed = 'A'.repeat(64)
@@ -77,6 +79,65 @@ describe('seed reveal policy', () => {
     expect(getSeed).not.toHaveBeenCalled()
   })
 })
+
+/**
+ * The tests above drive `renderSeedPanel` directly. This one drives the real
+ * `App`, because the case it covers lives in neither the panel nor the state
+ * machine: a press ends on `mouseup`, `mouseleave` or `touchend`, and none of
+ * those fire when the window loses focus or the tab is hidden mid-press.
+ */
+describe('a held reveal and the rest of the desktop', () => {
+  beforeEach(() => {
+    localStorage.clear()
+    document.body.replaceChildren()
+  })
+
+  test.each(['blur', 'visibilitychange'] as const)(
+    'the seed leaves the DOM when the wallet stops being the focused thing (%s)',
+    async (event) => {
+      const { container, walletSeed } = await heldWallet()
+      expect(container.textContent).toContain(walletSeed)
+
+      if (event === 'blur') window.dispatchEvent(new Event('blur'))
+      else document.dispatchEvent(new Event('visibilitychange'))
+
+      expect(container.textContent).not.toContain(walletSeed)
+      expect(container.querySelector('.seed-value')).toBeNull()
+    },
+  )
+})
+
+async function heldWallet(): Promise<{ container: HTMLElement; walletSeed: string }> {
+  saveSettings({ revealPolicy: 'on-request', streamerMode: false, network: 'mock', nodeUrl: '' })
+  const container = document.createElement('div')
+  document.body.append(container)
+
+  const app = new App(container)
+  await app.start()
+
+  click(container, (node) => node.textContent?.includes('show my seed') === true)
+  press(container, '.seed-hold')
+
+  // Taken from the revealed node rather than from storage: `connectWallet`
+  // keeps a module-level copy that outlives `localStorage.clear()`, so the
+  // second case in this table never writes storage again. What the panel is
+  // showing is the string that matters here anyway.
+  const walletSeed = container.querySelector('.seed-value')?.textContent ?? ''
+  if (!/^[0-9A-F]{64}$/.test(walletSeed)) throw new Error(`the press revealed no seed, got ${walletSeed || '(nothing)'}`)
+  return { container, walletSeed }
+}
+
+function click(root: HTMLElement, match: (node: HTMLElement) => boolean): void {
+  const node = [...root.querySelectorAll<HTMLElement>('button')].find(match)
+  if (!node) throw new Error('no matching button')
+  node.click()
+}
+
+function press(root: HTMLElement, selector: string): void {
+  const node = root.querySelector<HTMLElement>(selector)
+  if (!node) throw new Error(`no ${selector} to press`)
+  node.dispatchEvent(new MouseEvent('mousedown', { bubbles: true, cancelable: true }))
+}
 
 function callbacks() {
   return { onConfirm: vi.fn(), onHoldStart: vi.fn(), onHoldEnd: vi.fn() }

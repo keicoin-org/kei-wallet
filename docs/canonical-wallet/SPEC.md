@@ -90,13 +90,16 @@ Two lines deserve their reasons:
   set of legitimate RPC origins is open. `https:` still forbids plaintext
   endpoints and, combined with `script-src 'self'` and no inline scripts,
   leaves exfiltration no script to run from. **This header is the control**, not
-  `src/security/transport-guard.ts`. That file checks the transports it knows
-  about — `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`,
-  `clipboard.writeText` — and cannot check the ones it does not: `Image.src`, a
-  CSS `url()`, a form action, `<a ping>`, a service worker, WebRTC, a dynamic
-  `import()`, or anything holding a reference captured before it installed. It
-  catches a regression in this app or the SDK, which is a real and different job
-  from stopping an attacker.
+  `src/security/transport-guard.ts`. That file checks the sinks it knows about —
+  `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`,
+  `window.open`, the clipboard, `history.pushState`/`replaceState`,
+  `postMessage`, `console.*`, and `document.cookie` — and cannot check the ones
+  it does not: `Image.src`, a CSS `url()`, a form action, `<a ping>`, a service
+  worker, WebRTC, a dynamic `import()`, `location.href` (a non-configurable
+  accessor), or anything holding a reference captured before it installed. Its
+  own header comment carries the full covered/not-covered list, and each covered
+  sink has a negative test. It catches a regression in this app or the SDK,
+  which is a real and different job from stopping an attacker.
 - **`/sw.js` is `no-cache`.** A service worker that browsers are allowed to
   cache is a service worker you cannot replace, and a wallet must always be
   able to ship a fix (§4.3).
@@ -471,7 +474,8 @@ that cannot satisfy this table does not merge.
 
 | Invariant | Where enforced |
 |---|---|
-| No seed, ever, in: logs, errors, analytics (none exist), URLs, network requests, service-worker caches, extension messages, or anything a page can read. | transport-guard (page); the SW's network-only RPC rule (§4.2); the provider bridge carries only §5.4 payloads; root spec §6.6 absolute rules |
+| No seed, ever, in: logs, errors, analytics (none exist), URLs, network requests, service-worker caches, extension messages, or anything a page can read. | transport-guard covers the page-side sinks it lists, each with a negative test, and names the ones it cannot reach; the SW's network-only RPC rule (§4.2); the provider bridge carries only §5.4 payloads; root spec §6.6 absolute rules |
+| The seed is in the DOM only while a press is physically held, and leaves it when the window loses focus or the tab is hidden. | `mayRenderSeed` requires `confirmed && held`; `renderSeedPanel` reads the seed on that one branch; `App` releases the hold on `blur` and `visibilitychange` (§6.6 friction requirement 4) |
 | The provider method set is a closed allowlist; no raw-sign path exists. | background worker dispatch (§5.4) |
 | Login signatures are domain-separated and origin-bound; preimage-space disjointness is unit-tested. | §5.5 |
 | Sends occur only via extension-owned approval UI; no allowances, no auto-approve. | §5.6 |

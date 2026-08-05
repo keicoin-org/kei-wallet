@@ -1,7 +1,8 @@
 /**
  * Seed reveal policy state machine (SPEC §6.6). Pure and DOM-free so the rules
- * — confirmation before display, press-and-hold blur, streamer mode overriding
- * every policy including 'always' — are verifiable without rendering anything.
+ * — confirmation before the control is offered, a press that has to be held for
+ * the value to exist at all, streamer mode overriding every policy including
+ * 'always' — are verifiable without rendering anything.
  */
 
 import type { RevealPolicy } from 'kei-transaction'

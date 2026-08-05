@@ -51,6 +51,7 @@ export const walletSeedStore: SeedStore = {
 
 const secrets = new Set<string>()
 const learned = new Set<string>()
+let derivations: Promise<unknown> = Promise.resolve()
 
 /**
  * Every seed this wallet has held, plus the private key each one derives.
@@ -76,7 +77,7 @@ function learnSecrets(seed: string): void {
   if (learned.has(seed)) return
   learned.add(seed)
   secrets.add(seed)
-  void keyPairFromSeed(seed).then(
+  const derived = keyPairFromSeed(seed).then(
     (keys) => {
       secrets.add(keys.privateKey)
     },
@@ -84,6 +85,19 @@ function learnSecrets(seed: string): void {
       // Not a seed, so there is no key to derive. The value is still covered.
     },
   )
+  derivations = derivations.then(() => derived)
+}
+
+/**
+ * Resolves once every key derivation started so far has landed in the list.
+ *
+ * `keyPairFromSeed` is async, so between `walletSeedStore.write()` and the
+ * derived key reaching `secrets` there is a window in which the checks would
+ * pass the private key. `connectWallet` awaits this before handing back a
+ * client, which is the earliest point at which the app can send anything.
+ */
+export function secretsSettled(): Promise<void> {
+  return derivations.then(() => undefined)
 }
 
 /** Secret material known to this wallet, for the outbound transport checks. */
@@ -107,9 +121,14 @@ export async function connectWallet(options: ConnectOptions): Promise<Kei> {
     autoClaim: false,
     storage: walletSeedStore,
   }
-  if (options.network === 'mock') {
-    return Kei.start({ ...base, network: 'mock' })
-  }
   const node = options.nodeUrl.trim()
-  return Kei.start({ ...base, network: 'testnet', ...(node ? { node } : {}) })
+  const kei =
+    options.network === 'mock'
+      ? await Kei.start({ ...base, network: 'mock' })
+      : await Kei.start({ ...base, network: 'testnet', ...(node ? { node } : {}) })
+  // `Kei.start()` writes a generated seed through `walletSeedStore`, so the
+  // derivation for a self-provisioned wallet starts here rather than above.
+  learnSecrets(kei.seed)
+  await secretsSettled()
+  return kei
 }
