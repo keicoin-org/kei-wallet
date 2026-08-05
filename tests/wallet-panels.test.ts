@@ -48,6 +48,36 @@ describe('wallet panels', () => {
     expect(panel.textContent).toContain('public Kei testnet')
   })
 
+  test('renders item metadata when supplied by wallet summary', () => {
+    const withMetadata: WalletSummary = {
+      ...summary,
+      items: [
+        {
+          asset: '3'.repeat(64),
+          symbol: 'RING',
+          name: 'Magic Ring',
+          count: 2,
+          issuer: 'kei_issuer',
+          image: 'https://example.com/ring.png',
+          description: 'A ring that glows.',
+          stats: { attack: 4, magic: 12 },
+        },
+      ],
+    }
+    const panel = renderSummaryPanel(withMetadata.address, withMetadata, { network: 'mock', nodeUrl: '' }, {
+      onFaucet: vi.fn(),
+      onSend: vi.fn(),
+    })
+
+    const image = panel.querySelector('img.item-image') as HTMLImageElement | null
+
+    expect(panel.textContent).toContain('Magic Ring')
+    expect(panel.textContent).toContain('A ring that glows.')
+    expect(panel.textContent).toContain('attack: 4')
+    expect(panel.textContent).toContain('magic: 12')
+    expect(image?.src).toBe('https://example.com/ring.png')
+  })
+
   test('renders pending claims and invokes claim-all', () => {
     const claim = {
       root: '3'.repeat(64),
@@ -68,7 +98,7 @@ describe('wallet panels', () => {
 })
 
 describe('the market panel', () => {
-  test('lists this wallet’s open offers and cancels one', () => {
+  test('lists this wallet\u2019s open offers and cancels one', () => {
     const onCancel = vi.fn()
     const panel = renderMarketPanel(ME, [offer()], [], { onCancel })
 
@@ -88,7 +118,7 @@ describe('the market panel', () => {
   })
 
   test('a trade this wallet accepted reads as bought, not sold', () => {
-    // `Trade.mine` is true for either party, so it cannot tell the sides apart —
+    // `Trade.mine` is true for either party, so it cannot tell the sides apart  -
     // getting this wrong labels every purchase a sale.
     const bought: Trade = {
       ...offer({ from: THEM, mine: true, state: 'accepted', acceptedBy: ME, settledBy: 'b'.repeat(64) }),
@@ -113,8 +143,9 @@ describe('the market panel', () => {
   test('an offer past its advisory expiry still says it can be accepted', () => {
     const panel = renderMarketPanel(ME, [offer({ expired: true, expiresAt: 1 })], [], { onCancel: vi.fn() })
 
-    // SPEC §9.3: the ledger never enforces expiry, so "expired" must not read as
-    // "safe" — somebody can still take it until it is cancelled.
+    // SPEC \u00a715.3: the ledger never enforces expiry, so "expired" must not read as
+    // "safe"  - somebody can still take it until it is cancelled.
     expect(panel.textContent).toContain('still acceptable')
   })
 })
+
