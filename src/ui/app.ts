@@ -45,6 +45,23 @@ export class App {
     this.container = container
     this.settings = loadSettings()
     this.reveal = initialRevealState(this.settings.revealPolicy, this.settings.streamerMode)
+
+    // A press ends on mouseup, mouseleave or touchend — none of which fire when
+    // the window loses focus or the tab is hidden mid-press. Without these, a
+    // player who alt-tabs while holding leaves the seed sitting in the DOM,
+    // which is the state SPEC §6.6 friction requirement 4 exists to prevent.
+    for (const [target, event] of [
+      [window, 'blur'],
+      [document, 'visibilitychange'],
+    ] as const) {
+      target.addEventListener(event, () => this.releaseHold())
+    }
+  }
+
+  private releaseHold(): void {
+    if (!this.reveal.held) return
+    this.reveal = withHeld(this.reveal, false)
+    this.render()
   }
 
   async start(): Promise<void> {

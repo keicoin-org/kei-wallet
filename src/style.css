@@ -198,6 +198,12 @@ button:disabled {
   width: auto;
 }
 
+/*
+ * No blur rule and no `.revealed` variant. The seed node exists only while the
+ * press is down, so there is no state in which it is present and meant to be
+ * illegible — and `filter: blur()` was never the thing hiding it from anyone
+ * who mattered.
+ */
 .seed-value {
   display: block;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
@@ -206,15 +212,17 @@ button:disabled {
   background: #f1ede1;
   border-radius: 6px;
   word-break: break-all;
-  filter: blur(6px);
   user-select: none;
-  transition: filter 0.1s ease;
 }
 
-.seed-value.revealed {
-  filter: none;
-  user-select: text;
+.seed-hold {
+  display: block;
+  width: 100%;
+  padding: 0.7rem 0.8rem;
+  text-align: left;
+  user-select: none;
 }
+
 .item-name {
   display: block;
   font-weight: 600;

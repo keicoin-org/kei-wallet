@@ -3,7 +3,6 @@ import {
   canOfferReveal,
   confirm,
   initialRevealState,
-  isUnblurred,
   mayRenderSeed,
   needsConfirmation,
   withHeld,
@@ -27,27 +26,33 @@ describe('reveal policy: on-request (default)', () => {
     expect(mayRenderSeed(state)).toBe(false)
   })
 
-  it('renders only blurred until pressed and held, after confirming', () => {
+  it('does not render at all until pressed and held, after confirming', () => {
     let state = initialRevealState('on-request', false)
     state = confirm(state)
     expect(needsConfirmation(state)).toBe(false)
-    expect(mayRenderSeed(state)).toBe(true)
-    expect(isUnblurred(state)).toBe(false)
+    // Confirming unlocks the control. It does not put the value in the tree —
+    // a blurred seed in the DOM is still a seed in the DOM (SPEC §6.6).
+    expect(mayRenderSeed(state)).toBe(false)
 
     state = withHeld(state, true)
-    expect(isUnblurred(state)).toBe(true)
+    expect(mayRenderSeed(state)).toBe(true)
 
     state = withHeld(state, false)
-    expect(isUnblurred(state)).toBe(false)
+    expect(mayRenderSeed(state)).toBe(false)
+  })
+
+  it('a hold without a confirmation reveals nothing', () => {
+    const state = withHeld(initialRevealState('on-request', false), true)
+    expect(needsConfirmation(state)).toBe(true)
+    expect(mayRenderSeed(state)).toBe(false)
   })
 })
 
 describe('reveal policy: always', () => {
-  it('renders with no confirmation step and no blur', () => {
+  it('renders with no confirmation step and no press', () => {
     const state = initialRevealState('always', false)
     expect(needsConfirmation(state)).toBe(false)
     expect(mayRenderSeed(state)).toBe(true)
-    expect(isUnblurred(state)).toBe(true)
   })
 })
 
@@ -60,7 +65,6 @@ describe('streamer mode', () => {
       state = withStreamerMode(state, true)
       expect(canOfferReveal(state)).toBe(false)
       expect(mayRenderSeed(state)).toBe(false)
-      expect(isUnblurred(state)).toBe(false)
     }
   })
 
@@ -77,7 +81,6 @@ describe('streamer mode', () => {
     expect(mayRenderSeed(state)).toBe(false)
     state = withStreamerMode(state, false)
     expect(mayRenderSeed(state)).toBe(true)
-    expect(isUnblurred(state)).toBe(true)
   })
 })
 
