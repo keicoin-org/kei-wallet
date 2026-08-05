@@ -45,14 +45,17 @@ The transport guard is defense in depth. The underlying SDK still bears the prim
 
 ## Development
 
-Requirements: Node.js 22.12 or newer and the published `kei-transaction` 0.2 packages.
+Requirements: Node.js 22.12 or newer and the published `kei-transaction` 0.8 packages.
 
 ```sh
-npm install
-npm run typecheck
+npm ci
 npm test
 npm run build
 ```
+
+`npm test` typechecks before it runs vitest. Vitest transpiles rather than
+typechecks, so without that step a type error in `src/` passes the suite and
+only shows up in `npm run build`.
 
 Run `npm run dev` for the local Vite server. Unit tests use fakes and jsdom; they do not contact a network.
 
