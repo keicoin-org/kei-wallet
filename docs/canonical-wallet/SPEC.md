@@ -89,8 +89,14 @@ Two lines deserve their reasons:
   accepts a user-supplied node URL (that is a feature, per the README), so the
   set of legitimate RPC origins is open. `https:` still forbids plaintext
   endpoints and, combined with `script-src 'self'` and no inline scripts,
-  leaves exfiltration no script to run from. The transport tripwire
-  (`src/security/transport-guard.ts`) remains the seed-specific control.
+  leaves exfiltration no script to run from. **This header is the control**, not
+  `src/security/transport-guard.ts`. That file checks the transports it knows
+  about — `fetch`, `XMLHttpRequest`, `sendBeacon`, `WebSocket`, `EventSource`,
+  `clipboard.writeText` — and cannot check the ones it does not: `Image.src`, a
+  CSS `url()`, a form action, `<a ping>`, a service worker, WebRTC, a dynamic
+  `import()`, or anything holding a reference captured before it installed. It
+  catches a regression in this app or the SDK, which is a real and different job
+  from stopping an attacker.
 - **`/sw.js` is `no-cache`.** A service worker that browsers are allowed to
   cache is a service worker you cannot replace, and a wallet must always be
   able to ship a fix (§4.3).
@@ -302,8 +308,10 @@ tickets.
   prompting once value exists; installing is the trigger where it is cheapest
   and most likely to be heeded.
 - The service worker never reads, caches, or handles the seed. The transport
-  tripwire runs in the page before any request reaches the worker, so its
-  guarantee is unchanged.
+  checks run in the page before any request reaches the worker, so what they
+  cover is unchanged by adding one. A worker that made its own requests would
+  be outside them entirely, which is a reason for this rule and not a
+  consequence of it.
 
 Install prompting: capture `beforeinstallprompt`, offer "install this wallet"
 in settings. No nagging banner — a wallet asking for homescreen placement

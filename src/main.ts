@@ -1,9 +1,9 @@
 import './style.css'
-import { storedSeeds } from './sdk/connect'
-import { installSeedTransportGuard } from './security/transport-guard'
+import { walletSecrets } from './sdk/connect'
+import { guardKnownTransports } from './security/transport-guard'
 import { App } from './ui/app'
 
-installSeedTransportGuard(storedSeeds)
+guardKnownTransports(walletSecrets)
 
 const container = document.querySelector<HTMLDivElement>('#app')
 if (!container) {

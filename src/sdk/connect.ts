@@ -8,7 +8,7 @@
  * flow here, not a silent background one).
  */
 
-import { Kei, isSeed, seedStoreKey } from 'kei-transaction'
+import { Kei, isSeed, keyPairFromSeed, seedStoreKey } from 'kei-transaction'
 import type { RevealPolicy, SeedStore } from 'kei-transaction'
 
 export interface ConnectOptions {
@@ -40,6 +40,7 @@ export const walletSeedStore: SeedStore = {
   write(key, seed) {
     knownSeedKeys.add(key)
     memorySeeds.set(key, seed)
+    learnSecrets(seed)
     try {
       localStorage.setItem(key, seed)
     } catch {
@@ -48,18 +49,55 @@ export const walletSeedStore: SeedStore = {
   },
 }
 
-/** Secrets known to this wallet, for the outbound transport tripwire. */
-export function storedSeeds(): string[] {
-  const seeds = new Set(memorySeeds.values())
+const secrets = new Set<string>()
+const learned = new Set<string>()
+
+/**
+ * Every seed this wallet has held, plus the private key each one derives.
+ *
+ * This duplicates a list `@keicoin/core` already maintains: `registerSecret`
+ * covers both the seed and the private key, and `containsSecret` queries it.
+ * Neither is re-exported by the `kei-transaction` umbrella
+ * (keicoin-org/kei-transaction#138), and this wallet depends on the umbrella
+ * rather than on any `@keicoin/*` sub-package, so there is nothing to reuse
+ * from here yet. Delete this in favour of `containsSecret` once #138 ships.
+ *
+ * Two things the old seed-only list got wrong, both of which made it pass the
+ * exact string this wallet displays:
+ *
+ * - The private key was never covered at all, although it spends the wallet
+ *   just as completely and the SDK registers it alongside the seed.
+ * - `normalizeSeed()` upper-cases and `Kei.start()` never writes the normalized
+ *   form back, so after importing a lower-case seed, storage holds one string
+ *   and `kei.seed` returns a different one. Both forms are recorded here, and
+ *   the check that reads this list is case-insensitive as well.
+ */
+function learnSecrets(seed: string): void {
+  if (learned.has(seed)) return
+  learned.add(seed)
+  secrets.add(seed)
+  void keyPairFromSeed(seed).then(
+    (keys) => {
+      secrets.add(keys.privateKey)
+    },
+    () => {
+      // Not a seed, so there is no key to derive. The value is still covered.
+    },
+  )
+}
+
+/** Secret material known to this wallet, for the outbound transport checks. */
+export function walletSecrets(): string[] {
+  for (const seed of memorySeeds.values()) learnSecrets(seed)
   for (const key of knownSeedKeys) {
     try {
       const seed = localStorage.getItem(key)
-      if (seed) seeds.add(seed)
+      if (seed) learnSecrets(seed)
     } catch {
       // Storage access can fail in private browsing; memory is still covered.
     }
   }
-  return [...seeds]
+  return [...secrets]
 }
 
 export async function connectWallet(options: ConnectOptions): Promise<Kei> {

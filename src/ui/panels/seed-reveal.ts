@@ -1,10 +1,4 @@
-import {
-  canOfferReveal,
-  isUnblurred,
-  mayRenderSeed,
-  needsConfirmation,
-  type RevealState,
-} from '../../security/reveal'
+import { canOfferReveal, mayRenderSeed, needsConfirmation, type RevealState } from '../../security/reveal'
 import { h } from '../dom'
 
 export interface SeedRevealCallbacks {
@@ -18,6 +12,11 @@ export interface SeedRevealCallbacks {
  * the clipboard is cleared afterwards; the simplest way to guarantee "no
  * default clipboard copy" is to not offer copy at all, so there is nothing to
  * remember to clear.
+ *
+ * `getSeed` is called on exactly one branch — the one where the press is down.
+ * Everywhere else the panel renders a control, and the seed is not read, so
+ * there is no seed-bearing node in the tree to find (SPEC §6.6, friction
+ * requirement 4).
  */
 export function renderSeedPanel(state: RevealState, getSeed: () => string, callbacks: SeedRevealCallbacks): HTMLElement {
   if (!canOfferReveal(state)) {
@@ -46,17 +45,13 @@ export function renderSeedPanel(state: RevealState, getSeed: () => string, callb
     )
   }
 
-  if (!mayRenderSeed(state)) {
-    // Unreachable given the checks above, kept so a future policy value fails
-    // safe (no control offered) rather than silently rendering nothing useful.
-    return h('section', { class: 'panel' }, h('h2', {}, 'Backup'))
-  }
-
-  const seed = getSeed()
-  const unblurred = isUnblurred(state)
   const friction = state.policy !== 'always'
 
-  const seedNode = h('code', { class: unblurred ? 'seed-value revealed' : 'seed-value' }, seed)
+  // The only call to `getSeed` in this app, on the only branch that has a press
+  // holding it open. Everything else renders the control that starts one.
+  const seedNode = mayRenderSeed(state)
+    ? h('code', { class: 'seed-value' }, getSeed())
+    : h('button', { type: 'button', class: 'seed-hold secondary' }, 'Press and hold to show the seed')
 
   const holdStart = (event: Event) => {
     event.preventDefault()
@@ -65,6 +60,8 @@ export function renderSeedPanel(state: RevealState, getSeed: () => string, callb
   const holdEnd = () => callbacks.onHoldEnd()
 
   if (friction) {
+    // Both nodes take both halves: the press lands on the button, and the
+    // release lands on the seed that replaced it.
     seedNode.addEventListener('mousedown', holdStart)
     seedNode.addEventListener('touchstart', holdStart)
     seedNode.addEventListener('mouseup', holdEnd)
@@ -79,7 +76,7 @@ export function renderSeedPanel(state: RevealState, getSeed: () => string, callb
     h('h2', {}, 'Backup'),
     state.policy === 'always'
       ? h('p', { class: 'banner banner-danger' }, "Shown with no friction — 'always' is for local development only. Never ship this to real players.")
-      : h('p', { class: 'note' }, 'Press and hold to reveal. It re-blurs the moment you let go.'),
+      : h('p', { class: 'note' }, 'Press and hold to reveal. Letting go removes it from the page, not just from view.'),
     seedNode,
     h('p', { class: 'note' }, 'Write it down somewhere private. There is no copy button — copy it by hand.'),
   )
